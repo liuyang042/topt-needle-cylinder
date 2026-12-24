@@ -97,13 +97,34 @@ function show(){const S=[...$('f').querySelectorAll('select')],q=$('q').value.tr
 const a=D.filter(r=>S.every(s=>!s.value||String(r[s.dataset.i])==s.value)&&r.slice(0,7).join(' ').toLowerCase().includes(q));
 $('b').innerHTML=a.map(r=>'<tr>'+r.map((v,i)=>`<td class="${i==7||i==8?'k':''}">${i>6&&v===0?(i<10?0:''):esc(v)}</td>`).join('')+'</tr>').join('')||'<tr><td colspan="15">没有符合条件的记录</td></tr>';
 $('ft').innerHTML='<tr><td colspan="7">合計（'+a.length+' 行）</td>'+[7,8,9,10,11,12,13,14].map(i=>`<td>${a.reduce((t,r)=>t+(Number(r[i])||0),0)}</td>`).join('')+'</tr>'}
-$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const wb=XLSX.read(await f.arrayBuffer()),w=wb.Sheets[wb.SheetNames[0]],v=a=>w[a]?w[a].v:'',n=a=>Number(v(a))||0,out=[],last={};
-for(let i=5;i<500;i++){if(/合\s*[計计]/.test(v('A'+i)))break;for(const c of 'BCDE')if(v(c+i)!=='')last[c]=v(c+i);if(v('F'+i)==='')continue;const b=String(last.C);
-out.push([String(last.B).includes('Single')?'单面':'双面',['恒威','精镁','航星','圣东尼'].find(x=>b.includes(x))||b.split(/[\n(]/)[0],String(last.D).trim(),last.E,v('F'+i),v('G'+i),v('H'+i),n('I'+i),n('J'+i),n('K'+i),...[...'NOPQR'].map(c=>n(c+i))])}
-if(!out.length)throw 0;D=out;$('dt').textContent=f.name;build();draw(w)}catch(x){alertMsg()}};
+async function loadExcel(buffer, filename){
+    try{
+        const wb=XLSX.read(buffer),w=wb.Sheets[wb.SheetNames[0]],v=a=>w[a]?w[a].v:'',n=a=>Number(v(a))||0,out=[],last={};
+        for(let i=5;i<500;i++){
+            if(/合\s*[計计]/.test(v('A'+i)))break;
+            for(const c of 'BCDE')if(v(c+i)!=='')last[c]=v(c+i);
+            if(v('F'+i)==='')continue;
+            const b=String(last.C);
+            out.push([String(last.B).includes('Single')?'单面':'双面',['恒威','精镁','航星','圣东尼'].find(x=>b.includes(x))||b.split(/[\n(]/)[0],String(last.D).trim(),last.E,v('F'+i),v('G'+i),v('H'+i),n('I'+i),n('J'+i),n('K'+i),...[...'NOPQR'].map(c=>n(c+i))])
+        }
+        if(!out.length)throw 0;
+        D=out;$('dt').textContent=filename;build();draw(w);
+    }catch(x){alertMsg()}
+}
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;loadExcel(await f.arrayBuffer(), f.name)};
 const alertMsg=()=>{$('dt').textContent='无法读取，请使用相同版式的 .xlsx'};
 const TH={gray:'黄灰',light:'水蓝',dark:'深色'};$('th').onclick=()=>{const h=document.documentElement,k=Object.keys(TH),t=k[(k.indexOf(h.dataset.theme)+1)%k.length];h.dataset.theme=t;$('th').textContent='风格：'+TH[t]};
 build();
+// 自动加载GitHub仓库中的最新Excel (data.xlsx)，打开网页即看到更新后的资料
+(async()=>{
+    try{
+        const resp=await fetch('./data.xlsx');
+        if(resp.ok){
+            const buffer=await resp.arrayBuffer();
+            await loadExcel(buffer, 'data.xlsx');
+        }
+    }catch(e){/* 网络不通或文件不存在时，保留内置默认数据 */}
+})();
 function draw(w){let a=1;while(a<500&&!/簡\s*化\s*表/.test(w['A'+a]?.v||''))a++;a++;let h='';
 for(let r=a;r<a+40;r++){h+='<tr>';for(let c=0;c<16;c++){const m=(w['!merges']||[]).find(m=>r-1>=m.s.r&&r-1<=m.e.r&&c>=m.s.c&&c<=m.e.c);if(m&&(m.s.r!=r-1||m.s.c!=c))continue;if(c>11)continue;
 const t=r==a?'th':'td',v=w[String.fromCharCode(65+c)+r]?.v??'';h+=`<${t} rowspan="${m?m.e.r-m.s.r+1:1}" colspan="${m?m.e.c-m.s.c+1:1}">${esc(String(v).trim())}</${t}>`}h+='</tr>';if(/合\s*[计計]/.test(w['A'+r]?.v||''))break}
@@ -114,7 +135,7 @@ const dlp=window.claude?.use?claude.use('downloads'):null;
 $('pdf').onclick=async()=>{const b=$('pdf');b.disabled=true;b.textContent='正在生成…';let msg='';
 try{let pdf;const f=[...$('f').querySelectorAll('select,input')].filter(e=>e.value).map(e=>e.value).join('、');
 for(const [id,title] of [['b','針筒明細表'+(f?'（筛选：'+f+'）':'')],['sm','總機台數量簡化表']]){
-const box=document.createElement('div');box.className='pdf';box.innerHTML='<h2>TOPT '+esc(title)+'　'+esc($('dt').textContent)+'</h2>';box.append($(id).closest('table').cloneNode(true));document.body.append(box);
+const box=document.createElement('div');box.style.cssText='position:fixed;top:0;left:0;width:1100px;padding:24px;background:#fff;color:#050f0c;z-index:999999;';box.innerHTML='<h2 style="margin:0 0 12px 0;font-size:20px;color:#050f0c;">TOPT '+esc(title)+'　'+esc($('dt').textContent)+'</h2>';const tbl=$(id).closest('table').cloneNode(true);tbl.style.position='static';box.appendChild(tbl);document.body.appendChild(box);
 const c=await html2canvas(box,{scale:2,backgroundColor:'#fff'});box.remove();
 const o=c.width>c.height?'l':'p';if(pdf)pdf.addPage('a4',o);else pdf=new jspdf.jsPDF({orientation:o,unit:'mm',format:'a4'});
 const W=pdf.internal.pageSize.getWidth()-12,H=pdf.internal.pageSize.getHeight()-12,k=Math.min(W/c.width,H/c.height);
