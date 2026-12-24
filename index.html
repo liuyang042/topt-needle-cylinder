@@ -80,6 +80,7 @@ header nav{margin:0 auto 0 18px}
 @media(max-width:600px){body{padding:12px}[data-theme=gray] h1{font-size:24px}[data-theme=gray] .ring{width:70px;height:70px}[data-theme=gray] .ring:after{inset:9px}[data-theme=gray] .logo{width:34px;height:34px}}
 @media(prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
 #f{margin:12px 0}
+</style>
 <style>
 /* ==== 液态玻璃覆盖层 · Liquid Glass Override ==== */
 body{
@@ -219,6 +220,31 @@ tfoot td{
 @media(prefers-reduced-motion:reduce){
   *{transition:none !important;animation:none !important}
 }
+/* ==== 修复层：黄色文字可读性 + PDF 合計行错位 ==== */
+/* A. 表头：玻璃层曾把表头底色强制刷白，但黄灰主题的黄色表头文字没被覆盖，导致“浅底黄字”几乎不可读。
+      恢复高对比：黄灰=深底黄字（对比度≈11:1），深色=深底浅字 */
+[data-theme=gray] th{background:rgba(43,44,47,.94) !important;color:#f5df4d !important;border-bottom:2px solid rgba(245,223,77,.55) !important;box-shadow:inset 0 -2px 0 #f5df4d !important}
+[data-theme=dark] th{background:rgba(15,23,42,.94) !important;color:#e2e8f0 !important;border-bottom:2px solid rgba(255,255,255,.18) !important;box-shadow:none !important}
+/* B. 屏幕上的合計行：恢复主题色底 + 深色文字（此前被玻璃层刷成白底） */
+[data-theme=gray] tfoot td{background:var(--y) !important;color:#161719 !important;border-top:3px solid var(--k) !important}
+[data-theme=dark] tfoot td{background:#12353a !important;color:#d9f6f6 !important;border-top:2px solid #85ced1 !important}
+/* C. 找回被玻璃层 !important 冲掉的交互反馈：激活的筛选项高亮、按钮悬停、清除筛选按钮 */
+#f select.on{box-shadow:0 0 0 3px var(--on) !important}
+[data-theme=gray] #f select.on{background:var(--y) !important;color:#161719 !important;box-shadow:0 0 0 2px var(--k),0 4px 0 2px var(--k) !important}
+[data-theme=gray] :is(button,label.f):hover:not(:disabled){background:var(--y) !important}
+[data-theme=gray] #clr{background:var(--k) !important;color:var(--y) !important}
+[data-theme=gray] #clr:hover{background:var(--y) !important;color:#161719 !important}
+/* D. PDF 导出层：th/td 一律静态定位。sticky bottom:0 会让合計行被“吸”到 html2canvas 视口底边，
+      在比窗口高的长表格截图里悬在页面中部；并按主题强制可读配色（黄灰=深底黄字表头+黄底黑字合計+深底黄字标题） */
+.pdf th,.pdf td{position:static !important;padding:9px 12px !important}
+.pdf table{font-size:15px !important}
+.pdf th{background:#f1f5f9 !important;color:#334155 !important;border-bottom:2px solid #cbd5e1 !important;box-shadow:none !important;backdrop-filter:none !important}
+[data-theme=gray] .pdf th{background:#232427 !important;color:#f5df4d !important;border-bottom:2px solid #f5df4d !important}
+[data-theme=dark] .pdf th{background:#0f172a !important;color:#e2e8f0 !important;border-bottom:2px solid #334155 !important}
+.pdf tfoot td{position:static !important;background:#f1f5f9 !important;color:#0f172a !important;border-top:3px solid #94a3b8 !important}
+[data-theme=gray] .pdf tfoot td{background:#f5df4d !important;color:#161719 !important;border-top:3px solid #232427 !important}
+.pdf h2{background:transparent !important;color:#0f172a !important;box-shadow:none !important;padding:0 !important}
+[data-theme=gray] .pdf h2{background:#232427 !important;color:#f5df4d !important;padding:10px 22px !important;border-radius:8px !important}
 </style>
 </head>
 <body>
@@ -275,7 +301,7 @@ const dlp=window.claude?.use?claude.use('downloads'):null;
 $('pdf').onclick=async()=>{const b=$('pdf');b.disabled=true;b.textContent='正在生成…';let msg='';
 try{let pdf;const f=[...$('f').querySelectorAll('select,input')].filter(e=>e.value).map(e=>e.value).join('、');
 for(const [id,title] of [['b','針筒明細表'+(f?'（筛选：'+f+'）':'')],['sm','總機台數量簡化表']]){
-const box=document.createElement('div');box.style.cssText='position:fixed;top:0;left:0;width:1100px;padding:24px;background:#fff;color:#050f0c;z-index:999999;';box.innerHTML='<h2 style="margin:0 0 12px 0;font-size:20px;color:#050f0c;">TOPT '+esc(title)+'　'+esc($('dt').textContent)+'</h2>';const tbl=$(id).closest('table').cloneNode(true);tbl.style.position='static';box.appendChild(tbl);document.body.appendChild(box);
+const box=document.createElement('div');box.className='pdf';box.style.cssText='position:fixed;top:0;left:0;width:1100px;padding:24px;background:#fff;color:#050f0c;z-index:999999;';box.innerHTML='<h2 style="margin:0 0 14px 0;font-size:22px;">TOPT '+esc(title)+'　'+esc($('dt').textContent)+'</h2>';const tbl=$(id).closest('table').cloneNode(true);tbl.style.position='static';tbl.querySelectorAll('th,td').forEach(el=>el.style.setProperty('position','static','important'));box.appendChild(tbl);document.body.appendChild(box);
 const c=await html2canvas(box,{scale:2,backgroundColor:'#fff'});box.remove();
 const o=c.width>c.height?'l':'p';if(pdf)pdf.addPage('a4',o);else pdf=new jspdf.jsPDF({orientation:o,unit:'mm',format:'a4'});
 const W=pdf.internal.pageSize.getWidth()-12,H=pdf.internal.pageSize.getHeight()-12,k=Math.min(W/c.width,H/c.height);
